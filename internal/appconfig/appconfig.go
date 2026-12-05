@@ -72,6 +72,7 @@ var Observe = mcpobserve.Policy{
 // Policy returns the public routes, maintenance reads and observability lists.
 func Policy() appserver.Policy {
 	return appserver.Policy{
+		Accounts:    appserver.AccountsSingle,
 		PublicRoute: PublicRoute,
 		Maintenance: maintenance.Policy{
 			ReadPosts: map[string]bool{"/api/context/query": true, "/api/context/search": true, "/api/files/token": true},

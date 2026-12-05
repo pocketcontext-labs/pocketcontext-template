@@ -35,7 +35,7 @@ Stop if the checksum does not match. Do not commit or push until the user asks.
 
 ## 1. Read first
 
-In the new folder, read `AGENTS.md`, `README.md`, `docs/data-model.md`, `docs/origin.md`, `template.json`, `server.json`, `pb_migrations/`, `pb_hooks/`, `internal/appconfig/appconfig.go`, `internal/client/` (`commands.go`, `help.go`, `usage.go`, `greetings.go`), `docs/https.md`, `docs/mcp.md`, `tests/public_routes.py` and `tests/e2e.py`. `AGENTS.md` holds the rules; they apply to the new product unchanged except for names, and you must keep them in its `AGENTS.md`.
+In the new folder, read `AGENTS.md`, `README.md`, `docs/data-model.md`, `docs/origin.md`, `template.json`, `server.json`, `pb_migrations/`, `pb_hooks/`, `internal/appconfig/appconfig.go`, `internal/client/` (`commands.go`, `help.go`, `usage.go`, `greetings.go`), `docs/https.md`, `docs/mcp.md`, `docs/drop.md`, `tests/public_routes.py` and `tests/e2e.py`. `AGENTS.md` holds the rules; they apply to the new product unchanged except for names, and you must keep them in its `AGENTS.md`.
 
 Then remove the template marker and this prompt:
 
@@ -77,7 +77,7 @@ Then replace every occurrence below. Preserve case variants: `templatecontext` â
 | Workflows | binary names and paths in all three `.github/workflows/*.yml`; the `Desktop/TemplateContext` folder in `windows-session.yml`; step names mentioning greetings |
 | Tests | temporary folder prefixes, file names and messages in `tests/e2e.py`, the default binary and the collection paths in `tests/public_routes.py` and `tests/testdata/public_routes.json` (rename `greetings` in the paths only and keep every row's decision; add any new collection's rows; never edit `allow` to make a check pass), `internal/appconfig/*_test.go`, `tests/test_release.py`, `tests/dev_launcher.test.mjs`, `tests/ui_dev_browser.mjs`, `tests/reader_ui_browser.mjs`, the usage line of `tests/name_check.py` |
 | Template wording | text with no identity needle that only fits the template, which the identity check cannot find: "hello-world template" in `internal/client/usage.go`, "placeholder product" and "(inverted in the template)" in `README.md`, the identity comments in `Makefile` and `.github/workflows/test.yml`, "not part of the template" in `tests/e2e.py`, the "Rename both when deriving a product" comment in `ui/src/Brand.tsx`, the comment of the template's migration, and the speech-bubble drawing of the reader mark |
-| Documents | `README.md`, `AGENTS.md`, `docs/data-model.md` (rewrite for the new model), `docs/https.md`, `docs/mcp.md` (rename and keep accurate to the product); the release note in `README.md` keeps `OWNER/REPOSITORY` placeholders until the product has a repository |
+| Documents | `README.md`, `AGENTS.md`, `docs/data-model.md` (rewrite for the new model), `docs/https.md`, `docs/mcp.md` (rename and keep accurate to the product), `docs/drop.md` (optional Drop manifest and `identity_login_v1` contract; keep or drop depending on whether the product targets Drop); the release note in `README.md` keeps `OWNER/REPOSITORY` placeholders until the product has a repository |
 
 Do not change:
 
