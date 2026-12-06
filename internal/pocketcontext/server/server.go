@@ -68,17 +68,21 @@ func validateSearchConfig(c Config) error {
 }
 
 func LoadConfig(path string) (Config, error) {
-	c := Config{TimeoutMS: 2000, MaxRows: 500, MaxBytes: 1048576}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return c, err
+		return Config{TimeoutMS: 2000, MaxRows: 500, MaxBytes: 1048576}, err
 	}
+	return LoadConfigBytes(data)
+}
+
+func LoadConfigBytes(data []byte) (Config, error) {
+	c := Config{TimeoutMS: 2000, MaxRows: 500, MaxBytes: 1048576}
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.DisallowUnknownFields()
-	if err = d.Decode(&c); err != nil {
+	if err := d.Decode(&c); err != nil {
 		return c, err
 	}
-	if err = d.Decode(new(any)); err != io.EOF {
+	if err := d.Decode(new(any)); err != io.EOF {
 		return c, fmt.Errorf("configuration must contain one JSON object")
 	}
 	if c.AuthCollection == "" || strings.HasPrefix(c.AuthCollection, "_") {
@@ -109,6 +113,15 @@ func Register(app core.App, configPath string) {
 // RegisterDatabase reads SQL from databasePath instead of the data directory's
 // data.db. The bundle keeps its live database outside the synced project folder.
 func RegisterDatabase(app core.App, configPath, databasePath string) {
+	registerDatabaseLoader(app, func() (Config, error) { return LoadConfig(configPath) }, databasePath)
+}
+
+// RegisterDatabaseBytes loads SQL/search configuration directly from embedded bytes.
+func RegisterDatabaseBytes(app core.App, configData []byte, databasePath string) {
+	registerDatabaseLoader(app, func() (Config, error) { return LoadConfigBytes(configData) }, databasePath)
+}
+
+func registerDatabaseLoader(app core.App, load func() (Config, error), databasePath string) {
 	dbPath := func() string {
 		if databasePath != "" {
 			return databasePath
@@ -116,7 +129,7 @@ func RegisterDatabase(app core.App, configPath, databasePath string) {
 		return filepath.Join(app.DataDir(), "data.db")
 	}
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
-		cfg, err := LoadConfig(configPath)
+		cfg, err := load()
 		if err != nil {
 			return fmt.Errorf("SQL configuration: %w", err)
 		}

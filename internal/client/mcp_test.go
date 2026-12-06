@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
-	"ganigeorgiev.com/pocketbase/pocketbase/plugins/jsvm"
 
 	"github.com/pocketcontext-labs/pocketcontext-core/appserver"
 	"github.com/pocketcontext-labs/pocketcontext-template/internal/appconfig"
@@ -38,7 +37,7 @@ func newMCPFixture(t *testing.T) *mcpFixture {
 		t.Fatal(err)
 	}
 	app := core.NewBaseApp(core.BaseAppConfig{DataDir: t.TempDir()})
-	jsvm.MustRegister(app, appconfig.Runtime.HooksConfig(root, ""))
+	appconfig.Runtime.RegisterAccountAccess(app)
 	if err := app.Bootstrap(); err != nil {
 		t.Fatal(err)
 	}

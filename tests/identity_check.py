@@ -55,12 +55,11 @@ ALLOWED = [
 ALLOWED_BINARY = [
     ('invalid server ' + TEMPLATE_COLLECTION, 'tailscale.com/derp client error, linked in by the tailcat tunnel'),
     ('bogus ' + TEMPLATE_COLLECTION + ' %q', 'Go standard library net/http HTTP/2 server error'),
-    ('{"' + TEMPLATE_COLLECTION + '": "Hello world"}', 'PocketBase jsvm types.d.ts example, embedded by the jsvm plugin'),
 ]
 
 # Files and folders the template must contain with its identity, so that the
 # inverted check proves the scanner still sees what a derived product renames.
-TEMPLATE_PATHS = ['cmd/' + TEMPLATE_ID, 'skills/' + TEMPLATE_ID, 'pb_migrations/1810000100_' + TEMPLATE_COLLECTION + 's.js']
+TEMPLATE_PATHS = ['cmd/' + TEMPLATE_ID, 'skills/' + TEMPLATE_ID, 'internal/appconfig/migrations_' + TEMPLATE_COLLECTION + 's.go']
 
 # Every field of the application identity (internal/appconfig/appconfig.go) that
 # names the template, with the template's value. A derived product must set its
@@ -73,7 +72,7 @@ IDENTITY_FIELDS = {
     'CacheRoot': TEMPLATE_ID, 'SocketHost': TEMPLATE_ID + '.internal', 'SocketDirPrefix': TEMPLATE_ID,
     'DefaultPort': TEMPLATE_PORT, 'DatabaseFile': TEMPLATE_ID + '.db', 'ConfigFile': TEMPLATE_ID + '.json',
     'EnvPrefix': TEMPLATE_ID.upper(), 'LocalKeyHeader': 'X-' + DISPLAY_NAME + '-Local-Key',
-    'ReaderStorageKey': TEMPLATE_ID + '.reader.auth', 'HookGlobal': '$' + TEMPLATE_ID,
+    'ReaderStorageKey': TEMPLATE_ID + '.reader.auth',
 }
 IDENTITY_FIELD = re.compile(r'^\s*(\w+):\s*"?([^",\s]*)"?,', re.M)
 

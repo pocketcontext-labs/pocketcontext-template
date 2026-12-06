@@ -25,7 +25,6 @@
     "ConfigFile": "templatecontext.json",
     "EnvPrefix": "TEMPLATECONTEXT",
     "LocalKeyHeader": "X-TemplateContext-Local-Key",
-    "ReaderStorageKey": "templatecontext.reader.auth",
-    "HookGlobal": "$templatecontext"
+    "ReaderStorageKey": "templatecontext.reader.auth"
   }
 }

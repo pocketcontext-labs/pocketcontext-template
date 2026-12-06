@@ -6,7 +6,6 @@ package appconfig
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -42,7 +41,6 @@ var Identity = appidentity.Identity{
 	LocalKeyHeader:    "X-TemplateContext-Local-Key",
 	LocalAccountEmail: "account@local.invalid", // persisted; nobody chooses or sees it, and .invalid never receives mail
 	ReaderStorageKey:  "templatecontext.reader.auth",
-	HookGlobal:        "$templatecontext",
 }
 
 // Text is the copy shown to people. The OAuth consent text is shown by public
@@ -116,7 +114,11 @@ func Hooks() appserver.Hooks {
 			return nil
 		},
 		Register: func(app core.App, ctx appserver.RegisterContext) error {
-			server.RegisterDatabase(app, filepath.Join(ctx.AppDir, "server.json"), ctx.LivePath)
+			data, err := assets.Assets.ReadFile("server.json")
+			if err != nil {
+				return err
+			}
+			server.RegisterDatabaseBytes(app, data, ctx.LivePath)
 			bindPublicGuards(app)
 			return nil
 		},

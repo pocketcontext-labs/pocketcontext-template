@@ -3,12 +3,10 @@ package appconfig
 import (
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
-	"ganigeorgiev.com/pocketbase/pocketbase/plugins/jsvm"
 )
 
 // TestRealHooksRefuseSecondAccount: account_access.js allows the one account and
@@ -44,12 +42,8 @@ func TestRealHooksRefuseSecondAccount(t *testing.T) {
 
 func newHookApp(t *testing.T) core.App {
 	t.Helper()
-	root, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
 	app := core.NewBaseApp(core.BaseAppConfig{DataDir: t.TempDir()})
-	jsvm.MustRegister(app, Runtime.HooksConfig(root, ""))
+	Runtime.RegisterAccountAccess(app)
 	if err := app.Bootstrap(); err != nil {
 		t.Fatal(err)
 	}

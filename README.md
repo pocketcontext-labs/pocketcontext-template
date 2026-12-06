@@ -176,14 +176,13 @@ The installers have no default folder: name it as the argument of `install.sh` (
 | Path | Content |
 | --- | --- |
 | `cmd/templatecontext` | entry point |
-| `internal/appconfig` | the application's `Identity`, public route policy (deny by default, public collections from `server.json`), maintenance reads, copy and hooks on pocketcontext-core |
+| `internal/appconfig` | the application's `Identity`, public route policy (deny by default, public collections from `server.json`), maintenance reads, compiled Go migrations (`migrations.go`, `migrations_greetings.go`), copy and hooks on pocketcontext-core |
 | `internal/buildinfo` | version and commit stamped at build time |
 | `internal/client` | CLI commands, greetings, remote mode, skill installation, help |
 | `internal/pocketcontext` | vendored PocketContext server (SQL reads, search, tracing); see `VENDORED.md`. The project, sync-safe database handling, local routes, tunnel and UI development proxy live in [pocketcontext-core](https://github.com/pocketcontext-labs/pocketcontext-core) |
-| `pb_hooks`, `pb_migrations` | schema and server-side rules |
 | `server.json` | SQL column allowlist, search index configuration and the public collection allowlist |
 | `ui` | browser reader (React 19, Vite) |
-| `embed.go` | embeds `pb_hooks`, `pb_migrations`, `server.json`, `ui/dist` and `skills/templatecontext` |
+| `embed.go` | embeds `server.json`, `ui/dist` and `skills/templatecontext` |
 | `skills/templatecontext` | skill template (`SKILL.remote.md` for `skill --url`); `templatecontext skill` fills in absolute paths |
 | `scripts` | `dev.mjs` launcher, `release.py`, installer templates, `zig-cc` wrapper, license notices |
 | `tests` | `e2e.py`, `public_routes.py` and `testdata/public_routes.json`, `name_check.py`, `identity_check.py`, `test_release.py`, `dev_launcher.test.mjs`, browser checks |
