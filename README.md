@@ -190,3 +190,7 @@ The installers have no default folder: name it as the argument of `install.sh` (
 | `docs` | data model, origin, [HTTPS](docs/https.md), [MCP](docs/mcp.md), and [Drop](docs/drop.md) manuals, release notes |
 | `prompts/new-product.md` | the prompt that turns this template into a product |
 | `template.json` | marks the template and lists its identity; deleted in a derived product |
+
+## License
+
+This repository is under the [MIT license](LICENSE).
