@@ -63,7 +63,7 @@ Then replace every occurrence below. Preserve case variants: `templatecontext` â
 | `SocketHost`, `SocketDirPrefix` | names of the private socket |
 | `DefaultPort` | also `DEFAULT_PORT` in `scripts/dev.mjs`, the fallback in `ui/vite.config.ts`, examples in `internal/client/help.go` and `usage.go`, the skill, tests and docs |
 | `DatabaseFile`, `ConfigFile` | the project files `templatecontext.db` and `templatecontext.json`; the derived `.lease`, `.conflict-*`, `.replaced-*` names follow the database name |
-| `EnvPrefix` | `TEMPLATECONTEXT_DB`, `_URL` and `_MCP_REDIRECT_EXCEPTIONS`; separately rename `TEMPLATECONTEXT_DEV_PORT` (`scripts/dev.mjs`, `ui/vite.config.ts`) and `TEMPLATECONTEXT_INSTALL_DIR` (installers, `scripts/release.py`, `release.yml`); `SCRUBBED_PREFIXES` in `tests/e2e.py` and `scrubbed` in `tests/public_routes.py` and the browser tests: put the new prefix first and keep scrubbing the template prefix, assembled from parts (`'TEMPLATE' + 'CONTEXT_'`) |
+| `EnvPrefix` | `TEMPLATECONTEXT_DB`, `_URL` and `_MCP_REDIRECT_EXCEPTIONS`; separately rename `TEMPLATECONTEXT_DEV_PORT` and `TEMPLATECONTEXT_DEV_PUBLIC_DOMAIN` (`scripts/dev.mjs`, `ui/vite.config.ts`) and `TEMPLATECONTEXT_INSTALL_DIR` (installers, `scripts/release.py`, `release.yml`); `SCRUBBED_PREFIXES` in `tests/e2e.py` and `scrubbed` in `tests/public_routes.py` and the browser tests: put the new prefix first and keep scrubbing the template prefix, assembled from parts (`'TEMPLATE' + 'CONTEXT_'`) |
 | `LocalKeyHeader` | `X-<Name>-Local-Key`; also in `tests/e2e.py` |
 | `ReaderStorageKey` | also the `localStorage` key in `ui/src/api.ts` and UI and browser tests |
 | HTTP client | `User-Agent: TemplateContext/<version>` in `internal/client/client.go` |

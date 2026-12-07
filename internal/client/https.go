@@ -12,6 +12,9 @@ import (
 // validateHTTPSArgs keeps public mode explicit: without --domain, serve stays on
 // loopback exactly as before, and the public mode options are refused.
 func validateHTTPSArgs(a *args) error {
+	if a.bools["public-ui-dev"] && (!a.has("ui-dev") || a.flags["ui-dev"] == "" || !a.has("domain") || !a.bools["headless"]) {
+		return fail(2, "--public-ui-dev requires --ui-dev, --domain and --headless")
+	}
 	if a.bools["mcp"] && !a.has("domain") {
 		return fail(2, "--mcp requires --domain and --headless")
 	}
@@ -30,8 +33,8 @@ func validateHTTPSArgs(a *args) error {
 	if err := appserver.ValidateHTTPSDomain(a.flags["domain"]); err != nil {
 		return fail(2, "%v", err)
 	}
-	if !a.bools["headless"] || a.bools["tcp-only"] || a.has("port") || a.has("ui-dev") {
-		return fail(2, "--domain requires --headless and cannot be combined with --tcp-only, --port or --ui-dev; HTTPS uses port 443 and HTTP uses port 80")
+	if !a.bools["headless"] || a.bools["tcp-only"] || a.has("port") || (a.has("ui-dev") && !a.bools["public-ui-dev"]) {
+		return fail(2, "--domain requires --headless and cannot be combined with --tcp-only or --port; --ui-dev additionally requires --public-ui-dev")
 	}
 	if a.has("acme-email") {
 		email := a.flags["acme-email"]

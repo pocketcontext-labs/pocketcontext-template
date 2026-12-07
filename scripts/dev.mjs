@@ -1,8 +1,16 @@
 #!/usr/bin/env node
 import { spawn as spawnProcess } from "node:child_process";
-import { access as accessPath, readFile, stat } from "node:fs/promises";
-import { createServer } from "node:net";
-import { dirname, join, resolve } from "node:path";
+import { watch as fsWatch } from "node:fs";
+import {
+  access as accessPath,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+} from "node:fs/promises";
+import { createServer, isIP } from "node:net";
+import { dirname, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
@@ -10,8 +18,24 @@ import { setTimeout as delay } from "node:timers/promises";
 const root = fileURLToPath(new URL("../", import.meta.url));
 export const DEFAULT_PORT = 8098;
 const usage =
-  "Usage: node scripts/dev.mjs --db PATH [--binary PATH] [--vite-port 5173] [--tunnel]";
-const valued = ["--db", "--binary", "--vite-port"];
+  "Usage: node scripts/dev.mjs --db PATH [--binary PATH] [--vite-port 5173] [--tunnel] [--watch-go] [--public-domain HOST [--mcp]]";
+const valued = ["--db", "--binary", "--vite-port", "--public-domain"];
+
+function validDomain(value) {
+  if (
+    value.length > 253 ||
+    !value.includes(".") ||
+    isIP(value) ||
+    !value
+      .split(".")
+      .every((part) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part))
+  ) {
+    throw new Error(
+      "Public domain must be a lowercase DNS hostname without scheme, port or path",
+    );
+  }
+  return value;
+}
 
 export function parseOptions(args) {
   const options = {
@@ -22,12 +46,24 @@ export function parseOptions(args) {
     ),
     vitePort: 5173,
     tunnel: false,
+    watchGo: false,
+    mcp: false,
   };
   for (let i = 0; i < args.length; i++) {
     const name = args[i];
     if (name === "--tunnel") {
       if (options.tunnel) throw new Error(usage);
       options.tunnel = true;
+      continue;
+    }
+    if (name === "--watch-go") {
+      if (options.watchGo) throw new Error(usage);
+      options.watchGo = true;
+      continue;
+    }
+    if (name === "--mcp") {
+      if (options.mcp) throw new Error(usage);
+      options.mcp = true;
       continue;
     }
     if (
@@ -39,10 +75,16 @@ export function parseOptions(args) {
     }
     const value = args[++i];
     if (name === "--vite-port") options.vitePort = validPort(Number(value));
+    else if (name === "--public-domain")
+      options.publicDomain = validDomain(value);
     else options[name.slice(2)] = resolve(value);
   }
   if (!options.db)
     throw new Error(`An explicit development database is required. ${usage}`);
+  if (options.mcp && !options.publicDomain)
+    throw new Error("--mcp requires --public-domain");
+  if (options.tunnel && options.publicDomain)
+    throw new Error("--tunnel cannot be combined with --public-domain");
   return options;
 }
 
@@ -50,6 +92,91 @@ function validPort(value) {
   if (!Number.isInteger(value) || value < 1024 || value > 65535)
     throw new Error("Port must be 1024-65535");
   return value;
+}
+
+export function launchConfiguration(options, inherited = process.env) {
+  const upstream = `http://127.0.0.1:${options.vitePort}`;
+  const origin = options.publicDomain
+    ? `https://${options.publicDomain}`
+    : `http://127.0.0.1:${options.port}`;
+  const args = ["serve", "--db", options.db, "--ui-dev", upstream];
+  const viteEnv = {
+    ...inherited,
+    TEMPLATECONTEXT_DEV_PORT: String(options.port),
+  };
+  if (options.publicDomain) {
+    args.push("--headless", "--domain", options.publicDomain, "--public-ui-dev");
+    if (options.mcp) args.push("--mcp");
+    viteEnv.TEMPLATECONTEXT_DEV_PUBLIC_DOMAIN = options.publicDomain;
+  }
+  return { args, viteEnv, upstream, origin };
+}
+
+export function shouldRebuildGoFile(relPath) {
+  const normalized = relPath.replace(/\\/g, "/").replace(/^\.\//, "");
+  if (
+    normalized === "go.mod" ||
+    normalized === "go.sum" ||
+    normalized === "build-tags.txt" ||
+    normalized === "server.json" ||
+    (normalized.endsWith(".go") && !normalized.includes("/") && !normalized.endsWith("_test.go"))
+  ) {
+    return true;
+  }
+  if (
+    (normalized.startsWith("cmd/") || normalized.startsWith("internal/")) &&
+    normalized.endsWith(".go") &&
+    !normalized.endsWith("_test.go")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+async function listWatchDirs(baseDir) {
+  const dirs = [baseDir];
+  for (const sub of ["cmd", "internal"]) {
+    const startDir = join(baseDir, sub);
+    try {
+      const queue = [startDir];
+      while (queue.length > 0) {
+        const current = queue.pop();
+        dirs.push(current);
+        const entries = await readdir(current, { withFileTypes: true });
+        for (const entry of entries) {
+          if (entry.isDirectory() && !entry.name.startsWith(".")) {
+            queue.push(join(current, entry.name));
+          }
+        }
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+  return dirs;
+}
+
+export async function watchGoSources(baseDir, onChange) {
+  const dirs = await listWatchDirs(baseDir);
+  const watchers = [];
+  let timer = null;
+  for (const dir of dirs) {
+    const watcher = fsWatch(dir, (eventType, filename) => {
+      if (!filename) return;
+      const rel = relative(baseDir, join(dir, String(filename)));
+      if (!shouldRebuildGoFile(rel)) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        onChange(rel);
+      }, 250);
+    });
+    watchers.push(watcher);
+  }
+  return () => {
+    if (timer) clearTimeout(timer);
+    for (const watcher of watchers) watcher.close();
+  };
 }
 
 export async function projectOptions(options) {
@@ -214,6 +341,36 @@ async function collect(state) {
   return output;
 }
 
+async function defaultRebuildGo(options, deps) {
+  const tags = (await readFile(join(root, "build-tags.txt"), "utf8")).trim();
+  const nextBinary = `${options.binary}.dev-next`;
+  const start = starter(deps.spawn);
+  const build = start(
+    "go",
+    ["build", "-trimpath", "-tags", tags, "-o", nextBinary, "./cmd/templatecontext"],
+    { cwd: root, env: { ...process.env, CGO_ENABLED: "1" } },
+  );
+  const result = await build.exited;
+  if (result !== "exit 0") {
+    await rm(nextBinary, { force: true }).catch(() => {});
+    return { ok: false, reason: result };
+  }
+  return { ok: true, nextBinary };
+}
+
+async function replaceBinary(nextBinary, targetBinary) {
+  try {
+    await rename(nextBinary, targetBinary);
+  } catch (error) {
+    if (process.platform === "win32") {
+      await rm(targetBinary, { force: true });
+      await rename(nextBinary, targetBinary);
+      return;
+    }
+    throw error;
+  }
+}
+
 const defaults = {
   spawn: spawnProcess,
   fetch: (...args) => globalThis.fetch(...args),
@@ -222,12 +379,16 @@ const defaults = {
   log: (text) => console.log(text),
   signals: process,
   tunnelTimeout: 90_000,
+  watchGo: watchGoSources,
+  rebuildGo: defaultRebuildGo,
+  replaceBinary,
 };
 
 export async function run(args, overrides = {}) {
   const deps = { ...defaults, ...overrides };
   const start = starter(deps.spawn);
   const options = await projectOptions(parseOptions(args));
+  const launch = launchConfiguration(options, process.env);
   const vite = join(root, "ui", "node_modules", "vite", "bin", "vite.js");
   await deps.access(options.binary).catch(() => {
     throw new Error(
@@ -239,7 +400,9 @@ export async function run(args, overrides = {}) {
       "Install frontend dependencies first: (cd ui && pnpm install --frozen-lockfile)",
     );
   });
-  await deps.assertPortAvailable(options.port);
+  if (!options.publicDomain) {
+    await deps.assertPortAvailable(options.port);
+  }
   await deps.assertPortAvailable(options.vitePort);
   const controller = new AbortController();
   let finish;
@@ -255,60 +418,150 @@ export async function run(args, overrides = {}) {
   let frontend;
   let backend;
   let tunnel;
+  let stopGoWatch;
   let backendReady = false;
+  let restartingBackend = false;
+
+  async function stopBackendGracefully() {
+    if (!backend || backend.done) return;
+    if (backendReady) {
+      // The authenticated stop endpoint flushes snapshots on Windows as well as Unix.
+      const stop = start(options.binary, ["stop", "--db", options.db], {
+        stdio: "ignore",
+      });
+      await Promise.race([
+        stop.exited,
+        delay(35_000, undefined, { ref: false }),
+      ]);
+      await terminate(stop);
+      await Promise.race([
+        backend.exited,
+        delay(5000, undefined, { ref: false }),
+      ]);
+    }
+    await terminate(backend, 35_000);
+    backendReady = false;
+  }
+
+  async function startBackendAndWait() {
+    backend = start(options.binary, launch.args, { cwd: root });
+    if (!options.publicDomain) {
+      await waitReady(
+        deps.fetch,
+        `${launch.origin}/api/bundle/instance`,
+        backend,
+        controller.signal,
+        async (response) => {
+          const instance = await response.json();
+          const config = JSON.parse(
+            await readFile(
+              join(dirname(options.db), "templatecontext.json"),
+              "utf8",
+            ),
+          );
+          return (
+            instance.app === "templatecontext" &&
+            instance.instance === config.instance &&
+            instance.pid === backend.child.pid &&
+            instance.uiDev === launch.upstream
+          );
+        },
+      );
+    }
+    backendReady = true;
+    return backend;
+  }
+
   try {
     frontend = start(
       process.execPath,
       [vite, "--port", String(options.vitePort)],
       {
         cwd: join(root, "ui"),
-        env: { ...process.env, TEMPLATECONTEXT_DEV_PORT: String(options.port) },
+        env: launch.viteEnv,
       },
     );
-    const upstream = `http://127.0.0.1:${options.vitePort}`;
     await waitReady(
       deps.fetch,
-      upstream,
+      launch.upstream,
       frontend,
       controller.signal,
       async () => true,
     );
-    backend = start(
-      options.binary,
-      ["serve", "--db", options.db, "--ui-dev", upstream],
-      { cwd: root },
-    );
-    const origin = `http://127.0.0.1:${options.port}`;
-    await waitReady(
-      deps.fetch,
-      `${origin}/api/bundle/instance`,
-      backend,
-      controller.signal,
-      async (response) => {
-        const instance = await response.json();
-        const config = JSON.parse(
-          await readFile(
-            join(dirname(options.db), "templatecontext.json"),
-            "utf8",
-          ),
-        );
-        return (
-          instance.app === "templatecontext" &&
-          instance.instance === config.instance &&
-          instance.pid === backend.child.pid &&
-          instance.uiDev === upstream
-        );
-      },
-    );
-    backendReady = true;
+    await startBackendAndWait();
     deps.log(
-      `\nReader ready at ${origin}. Sign in there, or run templatecontext open --db PATH in another terminal.`,
+      options.publicDomain
+        ? `\nPublic development server started for ${launch.origin} (Vite upstream ${launch.upstream}).`
+        : `\nReader ready at ${launch.origin}. Sign in there, or run templatecontext open --db PATH in another terminal.`,
     );
+
+    let failStopped;
+    const unexpectedStop = new Promise((resolvePromise) => {
+      failStopped = resolvePromise;
+    });
+    function watchBackendExit(current) {
+      current.exited.then((value) => {
+        if (!restartingBackend && !controller.signal.aborted && backend === current) {
+          failStopped(`TemplateContext stopped (${value})`);
+        }
+      });
+    }
+    watchBackendExit(backend);
+
     const stopped = [
       interrupted,
       frontend.exited.then((value) => `Vite stopped (${value})`),
-      backend.exited.then((value) => `TemplateContext stopped (${value})`),
+      unexpectedStop,
     ];
+
+    if (options.watchGo) {
+      let building = false;
+      let pending = false;
+      const runRebuild = async (changedPath) => {
+        if (controller.signal.aborted) return;
+        if (building) {
+          pending = true;
+          return;
+        }
+        building = true;
+        try {
+          deps.log(`\nGo file changed (${changedPath}); rebuilding backend...`);
+          const built = await deps.rebuildGo(options, deps);
+          if (controller.signal.aborted) return;
+          if (!built.ok) {
+            deps.log(
+              `Go rebuild failed (${built.reason}); keeping previous backend running.`,
+            );
+            return;
+          }
+          restartingBackend = true;
+          try {
+            await stopBackendGracefully();
+            if (controller.signal.aborted) return;
+            await deps.replaceBinary(built.nextBinary, options.binary);
+            const next = await startBackendAndWait();
+            watchBackendExit(next);
+            deps.log(`Backend restarted at ${launch.origin}.`);
+          } finally {
+            restartingBackend = false;
+          }
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            deps.log(`Go rebuild error: ${error.message}`);
+          }
+        } finally {
+          building = false;
+          if (pending && !controller.signal.aborted) {
+            pending = false;
+            void runRebuild("queued changes");
+          }
+        }
+      };
+      stopGoWatch = await deps.watchGo(root, (rel) => {
+        void runRebuild(rel);
+      });
+    }
+
     if (options.tunnel) {
       // stdout carries the address: read it here, print it once to this
       // terminal and nowhere else. stderr stays on the terminal.
@@ -370,31 +623,17 @@ export async function run(args, overrides = {}) {
       );
     }
     deps.log(
-      `Edit ui/src for hot updates. Press Ctrl-C to stop all development processes${options.tunnel ? ", including the tunnel" : ""}.\n`,
+      `Edit ui/src for hot updates${options.watchGo ? " and Go files for automatic backend rebuilds" : ""}. Press Ctrl-C to stop all development processes${options.tunnel ? ", including the tunnel" : ""}.\n`,
     );
     const result = await Promise.race(stopped);
     if (result) throw new Error(result);
   } catch (error) {
     if (!controller.signal.aborted) throw error;
   } finally {
+    stopGoWatch?.();
     // The tunnel goes first so nobody reaches a server that is shutting down.
     await terminate(tunnel);
-    if (backendReady && !backend.done) {
-      // The authenticated stop endpoint flushes snapshots on Windows as well as Unix.
-      const stop = start(options.binary, ["stop", "--db", options.db], {
-        stdio: "ignore",
-      });
-      await Promise.race([
-        stop.exited,
-        delay(35_000, undefined, { ref: false }),
-      ]);
-      await terminate(stop);
-      await Promise.race([
-        backend.exited,
-        delay(5000, undefined, { ref: false }),
-      ]);
-    }
-    await terminate(backend, 35_000);
+    await stopBackendGracefully();
     await terminate(frontend);
     deps.signals.off("SIGINT", onSignal);
     deps.signals.off("SIGTERM", onSignal);
