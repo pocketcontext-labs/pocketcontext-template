@@ -51,7 +51,7 @@ var Text = appserver.Text{
 	OAuthResourceName:  "TemplateContext",
 	OAuthConsent: appserver.OAuthConsentText{
 		ConnectionsHTML: `<p>These apps can read, search, query and change this application's records through its MCP tools. Revoke access to disconnect an app.</p>`,
-		RequestHTML:     `<p><strong>{{.Name}}</strong> is asking to read, search, query and change (including delete) this application's records.</p><p>This does not grant server administration, shell or file access.</p>`,
+		RequestHTML:     `<p>This assistant will be able to read, search, query, and change (including delete) this application's records (no server administration, shell, or host file access).</p>`,
 		// Shown on the consent and connected-apps pages to a person who is not signed in.
 		SignInHTML: `If you are not signed in, open your fresh {{.Product}} reader sign-in link in another tab of this browser, then return here. Your setup agent can issue one with <code>open --public</code>. You can also <a href="/" target="_blank" rel="noopener">open the reader</a> and use your password if you set one.`,
 	},
